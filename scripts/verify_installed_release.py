@@ -154,6 +154,41 @@ class TimedOut(RuntimeError):
         self.output = output
 
 
+# Copying the app out of a mounted, compressed disk image reads and expands
+# every file in it. On a slow macOS runner that once took more than the 300 s
+# every other command gets: v0.64.0's mac-x64-clean after promotion, ten
+# minutes after the same file, by the same SHA-256, had passed the same job.
+# The copy gets its own limit, and a copy that still runs out says it was the
+# copy, so a slow runner does not read as a broken installer. Three times the
+# others' limit, and inside the job's 25 minutes with the rest of an install.
+COPY_OUT_OF_IMAGE_TIMEOUT = 900
+
+
+class CopyTimedOut(TimedOut):
+    """Copying the app out of a verified disk image ran out of time."""
+
+    def __init__(self, timeout, output):
+        RuntimeError.__init__(
+            self,
+            f"Copying Supra.app out of the mounted disk image did not finish in {timeout} s. "
+            "The download's SHA-256 matched the release and hdiutil verified the image, so the "
+            "installer's bytes are intact: this is the runner's disk, not the installer. Re-run "
+            f"this job before anything else. ditto's last output:\n{output[-4000:]}")
+        self.output = output
+
+
+def copy_out_of_image(source, destination, timeout=COPY_OUT_OF_IMAGE_TIMEOUT):
+    """ditto source to destination; returns the seconds it took."""
+    started = time.monotonic()
+    try:
+        run(["ditto", str(source), str(destination)], timeout=timeout)
+    except TimedOut as error:
+        raise CopyTimedOut(timeout, error.output) from None
+    took = round(time.monotonic() - started, 1)
+    print(f"Copied {Path(source).name} out of the disk image in {took} s", flush=True)
+    return took
+
+
 def where_it_is_stuck(pid):
     """On a Mac, what a hung process is doing, taken before it is killed.
 
@@ -340,7 +375,7 @@ def install_mac(tag, root, evidence, report, prerelease_ok=False, checked=False)
         shutil.rmtree(app)
     run(["hdiutil", "attach", str(dmg), "-readonly", "-nobrowse", "-mountpoint", str(mount)])
     try:
-        run(["ditto", str(mount / "Supra.app"), str(app)])
+        copy_out_of_image(mount / "Supra.app", app)
     finally:
         run(["hdiutil", "detach", str(mount)])
     with (app / "Contents/Info.plist").open("rb") as source:
