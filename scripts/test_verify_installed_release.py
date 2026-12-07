@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from verify_installed_release import (TERMS_VERSION, TimedOut, accept_terms, check_sidecar, download, keychain_prompt,
+from verify_installed_release import (TERMS_VERSION, CopyTimedOut, TimedOut, accept_terms, copy_out_of_image, check_sidecar, download, keychain_prompt,
                                       offered_version, previous_stable, updater_log_path,
                                       private_folder_problems, reported_data_dir, require_hosted_runner, require_stable,
                                       require_updater_after_promotion,
@@ -198,6 +198,30 @@ class VerifierContracts(unittest.TestCase):
             run([sys.executable, "-c", script], timeout=2)
         self.assertIn("[supra] data dir: /x", caught.exception.output)
         self.assertIn("timed out after 2 s", str(caught.exception))
+
+    def test_a_slow_copy_out_of_the_disk_image_gets_its_own_limit_and_names_the_runner(self):
+        calls = []
+
+        def slow(args, timeout=300, env=None, diagnose=False):
+            calls.append((args, timeout))
+            raise TimedOut(Path(args[0]).name, timeout, "copying...")
+
+        with mock.patch("verify_installed_release.run", side_effect=slow):
+            with self.assertRaises(CopyTimedOut) as caught:
+                copy_out_of_image(Path("/Volumes/x/Supra.app"), Path("/tmp/installed/Supra.app"))
+        (args, timeout), = calls
+        self.assertEqual(args, ["ditto", "/Volumes/x/Supra.app", "/tmp/installed/Supra.app"])
+        self.assertGreater(timeout, 300)
+        message = str(caught.exception)
+        self.assertIn(f"did not finish in {timeout} s", message)
+        self.assertIn("this is the runner's disk, not the installer", message)
+        self.assertIn("copying...", caught.exception.output)
+        self.assertIsInstance(caught.exception, TimedOut)
+
+    def test_a_copy_out_of_the_disk_image_that_finishes_reports_its_time(self):
+        with mock.patch("verify_installed_release.run", return_value=""):
+            took = copy_out_of_image(Path("/Volumes/x/Supra.app"), Path("/tmp/installed/Supra.app"))
+        self.assertGreaterEqual(took, 0)
 
     def test_a_launch_waiting_on_a_keychain_prompt_is_named(self):
         # Shaped like the v0.11.51 to v0.11.52 upgrade run on macos-15.
