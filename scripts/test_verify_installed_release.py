@@ -206,11 +206,14 @@ class VerifierContracts(unittest.TestCase):
             calls.append((args, timeout))
             raise TimedOut(Path(args[0]).name, timeout, "copying...")
 
+        source, destination = Path("/Volumes/x/Supra.app"), Path("/tmp/installed/Supra.app")
         with mock.patch("verify_installed_release.run", side_effect=slow):
             with self.assertRaises(CopyTimedOut) as caught:
-                copy_out_of_image(Path("/Volumes/x/Supra.app"), Path("/tmp/installed/Supra.app"))
+                copy_out_of_image(source, destination)
         (args, timeout), = calls
-        self.assertEqual(args, ["ditto", "/Volumes/x/Supra.app", "/tmp/installed/Supra.app"])
+        # str(), not a literal: the unit tests run on the Windows jobs too,
+        # where a Path is written with backslashes.
+        self.assertEqual(args, ["ditto", str(source), str(destination)])
         self.assertGreater(timeout, 300)
         message = str(caught.exception)
         self.assertIn(f"did not finish in {timeout} s", message)
