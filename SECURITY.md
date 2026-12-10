@@ -7,7 +7,7 @@ We would rather hear about a problem from you than from an incident.
 
 ## Reporting a vulnerability
 
-Report it privately through GitHub's [private vulnerability reporting](https://github.com/LinusDaniel77/supra-releases/security/advisories/new) on this repository, or email **hello@silviaai.dev** with `SECURITY` in the subject. Please do not open a public issue.
+Report it privately through GitHub's [private vulnerability reporting](https://github.com/LinusDaniel77/supra-releases/security/advisories/new) on this repository, or email **hello@silvia.dev** with `SECURITY` in the subject. Please do not open a public issue.
 
 Include what you need to make the issue reproducible: affected version
 (switch to Studio and read the bottom-right corner of the window, or on a Mac
@@ -53,7 +53,7 @@ reach through Supra. Report issues in their systems to them.
 **In scope**: the Supra desktop application and its bundled runtime, the local
 backend and its localhost API, the sandbox boundary and the AST allowlist, the
 updater and its release-artifact verification, credential storage, and
-supra.silviaai.dev.
+supra.silvia.dev.
 
 **Known and documented, so please do not report as new**: the subprocess sandbox
 fallback is not a security boundary; that is stated in `README.md`, and Docker
