@@ -53,7 +53,7 @@ If **Smart App Control** is turned on (Windows 11), it blocks unsigned apps and 
 3. **On macOS 15 Sequoia or later:** macOS says it could not verify that Supra is free of malware. Click **Done** (not Move to Trash). Open **System Settings**, then **Privacy & Security**, scroll to **Security**, and click **Open Anyway** on the line about Supra. Confirm with Touch ID or your password, then click **Open Anyway** once more.
 4. **On macOS 12 to 14:** Control-click **Supra** in Applications, choose **Open**, then click **Open** in the dialog.
 
-macOS remembers your choice for that build. The Mac app carries an ad-hoc integrity seal, not an Apple Developer ID signature or notarization. Do not turn off macOS security protections to run it. The website walks through every click: [Mac first launch](https://supra.silviaai.dev/thanks/mac-arm64).
+macOS remembers your choice for that build. The Mac app carries an ad-hoc integrity seal, not an Apple Developer ID signature or notarization. Do not turn off macOS security protections to run it. The website walks through every click: [Mac first launch](https://supra.silvia.dev/thanks/mac-arm64).
 
 **After an update on a Mac,** macOS asks whether Supra may use the "Supra Safe Storage" item in your keychain, and Supra waits until you answer. Click **Always Allow**: that item is the key Supra encrypts your API key and sign-in with. If you click **Deny**, Supra cannot read them. Because each release has a new ad-hoc signature, the question comes back after every update.
 
@@ -85,7 +85,7 @@ Supra has **no telemetry**: it sends no analytics or usage data to us.
 
 - **Your projects, CAD files, versions and conversations** are stored on your computer.
 - **When you build or chat with Supra AI,** Supra sends your messages, any images you attach, and the engineering context it needs to the model provider you selected. Its web searches also run through that provider and are billed to you. If you entered keys for both providers, a hard build may also be sent to the other one for an independent review.
-- **Your account:** creating an account sends your email, password, date of birth and an optional name to Supra's account service; signing in sends your email and password. The service also keeps your app preferences. The [Privacy Policy](https://supra.silviaai.dev/legal/privacy) covers this.
+- **Your account:** creating an account sends your email, password, date of birth and an optional name to Supra's account service; signing in sends your email and password. The service also keeps your app preferences. The [Privacy Policy](https://supra.silvia.dev/legal/privacy) covers this.
 - **Update checks:** about 45 seconds after launch, and every 6 hours while it runs, Supra fetches a small update file from this repository's releases. Windows downloads and installs updates in the app, with a restart. On a Mac, a copy in Applications updates itself if your macOS account can write to it; a copy run from the disk image, or one your account cannot replace, must be updated by hand.
 
 ## Demo
