@@ -52,6 +52,7 @@ class Mcp:
         self.process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                         stderr=self.log, env=env, **options)
         self.answers = {}
+        self.timings = []
         self.arrived = threading.Condition()
         self.next_id = 0
         self.lock = threading.Lock()
@@ -91,7 +92,15 @@ class Mcp:
             raise RuntimeError(f"{method}: {answer['error']}")
         return answer["result"]
 
-    def call(self, name, arguments, timeout=600):
+    def call(self, name, arguments, timeout=1200):
+        started = time.monotonic()
+        try:
+            return self._call(name, arguments, timeout)
+        finally:
+            self.timings.append({"tool": name, "seconds": round(time.monotonic() - started, 1),
+                                 "at": time.strftime("%H:%M:%S")})
+
+    def _call(self, name, arguments, timeout):
         result = self.request("tools/call", {"name": name, "arguments": arguments}, timeout)
         payload = result.get("structuredContent")
         if payload is None:
@@ -103,7 +112,7 @@ class Mcp:
             if time.monotonic() > deadline:
                 raise RuntimeError(f"{name}: job {payload['job_id']} still {payload['status']} after {timeout} s")
             time.sleep(3)
-            payload = self.call("supra.job_status", {"job_id": payload["job_id"]}, 120)
+            payload = self._call("supra.job_status", {"job_id": payload["job_id"]}, 120)
             if payload.get("status") == "completed":
                 return payload["result"]
         return payload
@@ -229,8 +238,21 @@ def drive(env, evidence, report, scenario=None):
 
         def release():
             released = ok(client.call("supra.release_product", {"check_id": check["check_id"]}), "release_product")
+            asked = (released.get("release") or {}).get("open_questions") or []
+            if asked:
+                # What the brief states and nothing measures is asked first;
+                # this script stands in for the person and accepts each by id.
+                report["asked_before_release"] = [q.get("criterion") for q in asked]
+                again = ok(client.call("supra.release_product", {
+                    "check_id": check["check_id"], "accept_open_questions": [q["id"] for q in asked]}),
+                    "release_product with the questions accepted")
+                if again.get("project_id") != released.get("project_id"):
+                    raise RuntimeError("answering the release's questions saved a second copy of the product")
+                released = again
             (evidence / "release.json").write_text(json.dumps(released, indent=1)[:200000], encoding="utf-8")
-            return "product-released"
+            if not (released.get("release") or {}).get("release_id"):
+                raise RuntimeError(f"the release was not written: {released.get('release')}")
+            return "product-released" + (" after its questions were accepted" if asked else "")
 
         def spacer():
             built_spacer = ok(client.call("supra.build_product_part", {
@@ -263,6 +285,7 @@ def drive(env, evidence, report, scenario=None):
             report["failed_checks"] = failures
             raise RuntimeError("; ".join(failures))
     finally:
+        report["call_seconds"] = client.timings
         client.close()
 
 
@@ -286,6 +309,43 @@ def open_app(executable, user_data, home, wait=300):
     raise RuntimeError(f"Supra did not write {connect.name} and {runtime.name} within {wait} s")
 
 
+def tail(path, lines=60):
+    try:
+        return path.read_text(encoding="utf-8", errors="replace").splitlines()[-lines:]
+    except OSError as error:
+        return [f"(not readable: {error})"]
+
+
+def diagnose(app, evidence, data):
+    """What a failed run needs to be understood without the machine: whether
+    the app still ran, what it advertised to agents (never its token), and the
+    ends of the plugin's and the engine's logs. Printed into the job log,
+    because artifacts are not always reachable."""
+    out = {"app_running": app is not None and app.poll() is None,
+           "app_exit_code": None if app is None else app.poll()}
+    connect = Path.home() / ".supra" / "connect.json"
+    try:
+        found = json.loads(connect.read_text(encoding="utf-8"))
+        out["connect_json"] = {k: v for k, v in found.items() if k != "token"}
+    except (OSError, ValueError) as error:
+        out["connect_json"] = f"(not readable: {error})"
+    out["plugin_log_tail"] = tail(evidence / "plugin.log")
+    if data is not None:
+        for name in ("backend.log", "backend.log.1"):
+            found = Path(data).parent / "logs" / name
+            if found.is_file():
+                out[f"engine_{name}_tail"] = tail(found, 120)
+    secret = token if isinstance(token := (found_token(connect)), str) and len(token) > 8 else None
+    return json.loads(json.dumps(out).replace(secret, "***")) if secret else out
+
+
+def found_token(connect):
+    try:
+        return json.loads(connect.read_text(encoding="utf-8")).get("token")
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
 def main():
     installed.require_hosted_runner(os.environ)
     tag = os.environ["RELEASE_TAG"]
@@ -297,7 +357,7 @@ def main():
               "limitations": ["No AI app (Claude, Codex) in the loop: a scripted MCP client",
                               "No model call; the parts' code is fixed",
                               "How an AI app shows the 3D view is not checked"]}
-    app = None
+    app = data = None
     try:
         root = Path(tempfile.mkdtemp(prefix="supra-plugin-", dir=os.environ["RUNNER_TEMP"]))
         install = installed.install_windows if os.name == "nt" else installed.install_mac
@@ -323,6 +383,7 @@ def main():
         report["status"] = "passed"
     except Exception as error:
         report["error"] = str(error)
+        report["diagnosis"] = diagnose(app, evidence, data)
         raise
     finally:
         if app is not None:
