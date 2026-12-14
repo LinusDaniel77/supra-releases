@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "supra": {
+      "command": "./server/launch.sh",
+      "args": [],
+      "cwd": "./",
+      "env": {
+        "SUPRA_MCP_PROFILE": "product,core"
+      }
+    }
+  }
+}

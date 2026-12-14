@@ -1,0 +1,20 @@
+{
+  "name": "supra",
+  "interface": {
+    "displayName": "Supra"
+  },
+  "plugins": [
+    {
+      "name": "supra-cad",
+      "source": {
+        "source": "local",
+        "path": "./plugins/supra-cad"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

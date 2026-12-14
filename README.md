@@ -8,7 +8,7 @@ This repository holds the installers and the workflows that build them. The app'
 
 - **It does not always deliver a part.** In our latest measured run (version 0.11.50, 8 and 9 October 2026), Supra with Sonnet 5.5 delivered **7 of 10** test prompts, including all three two-part assemblies. The three held back (a washer, a motor mount and an open-top enclosure) were each held by one check that misread the part. Every delivered part had at least one warning in its ledger. Version 0.11.52 fixes the ten problems that run found, but has not been measured yet. Read the ledger before you trust a result.
 - **You need a free Supra account, and you must be 18 or older.** On first launch Supra asks you to sign in or create an account inside the app (email, password, date of birth, and a code we email you). Your designs still stay on your computer.
-- **You bring your own model key and pay the provider.** Supra uses your own OpenAI or Anthropic API key; either one is enough. You pay that provider directly for every build and every chat turn.
+- **You bring your own model key and pay the provider,** or use your own Claude, ChatGPT or Codex plan instead (see below). Supra uses your own OpenAI or Anthropic API key; either one is enough. You pay that provider directly for every build and every chat turn.
 - **It runs AI-written code on your computer.** Supra screens the generated code against an allow-list and runs it in a separate process, but that process is not a security sandbox. Use it on a computer where that is acceptable to you.
 - **The checks are screens, not simulation.** Supra's load, heat, printability and fit checks are first-order screens with stated limits. They are not FEA or CFD. A qualified person must review anything that matters before it is made or used.
 - **The installers are not signed.** Windows and macOS will warn you on first launch. The steps below get you past both, and the Windows note says when they cannot.
@@ -78,6 +78,17 @@ These are one run's figures, not a guarantee: a harder part, a longer conversati
 What pushes the cost up, all on by default: up to 8 billed web searches to research the request, an engineering concept step before the geometry (with an Anthropic model it can run more billed searches, up to 6 per model call), up to three candidate designs on harder parts, and up to three attempts per candidate.
 
 **Supra has no spend cap or low-cost mode in the app yet.** Set a monthly spending limit in your provider's console before you start.
+
+## Use your own Claude, ChatGPT or Codex plan
+
+You can also design with the AI plan you already pay for, with no API key in Supra. Your AI writes the parts; the Supra app, open on the same computer, builds them, measures them, runs its checks and saves the result as a project. Supra makes no model call of its own on this path, so it costs you nothing beyond your plan. This needs a Supra release newer than 0.80.0.
+
+- **Claude Desktop:** download [supra.mcpb](https://github.com/LinusDaniel77/supra-releases/raw/main/plugins/supra-cad/supra.mcpb) and open it; Claude Desktop asks you to install it.
+- **Claude Code:** run `/plugin marketplace add LinusDaniel77/supra-releases`, then `/plugin install supra-cad@supra`.
+- **Codex CLI:** run `codex plugin marketplace add LinusDaniel77/supra-releases`, then `codex plugin add supra-cad@supra`.
+- **ChatGPT desktop app and Codex:** or, in Supra, open **Settings**, then **AI agents**, and click **Add to ChatGPT and Codex**.
+
+Keep Supra open while your AI works. If it is closed, the tools say so and how to open it. ChatGPT in a web browser cannot connect yet: it needs a hosted server, which Supra does not offer.
 
 ## What leaves your computer
 

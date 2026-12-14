@@ -1,0 +1,19 @@
+{
+  "name": "supra",
+  "owner": {
+    "name": "Silvia"
+  },
+  "description": "Supra, the engineering layer for physical products, for Claude Code",
+  "plugins": [
+    {
+      "name": "supra-cad",
+      "source": "./plugins/supra-cad",
+      "description": "Design physical products with your own Claude plan; the Supra app builds, checks and releases them",
+      "version": "0.14.0",
+      "author": {
+        "name": "Silvia"
+      },
+      "category": "development"
+    }
+  ]
+}

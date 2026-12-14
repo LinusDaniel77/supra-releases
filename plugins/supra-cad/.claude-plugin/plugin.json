@@ -1,0 +1,14 @@
+{
+  "name": "supra-cad",
+  "displayName": "Supra",
+  "version": "0.14.0",
+  "description": "Design physical products with your own Claude plan: Claude writes the parts, the Supra app builds, measures, checks and releases them on your computer, with no Supra model call.",
+  "author": {
+    "name": "Silvia",
+    "url": "https://github.com/LinusDaniel77/supra-releases"
+  },
+  "homepage": "https://github.com/LinusDaniel77/supra-releases",
+  "keywords": ["cad", "engineering", "step", "cadquery", "product design", "assembly"],
+  "icon": "./icon.png",
+  "mcpServers": "./supra.mcpb"
+}
