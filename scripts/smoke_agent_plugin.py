@@ -1,0 +1,339 @@
+"""The Supra plugin, the way an AI app uses it, on a clean Windows or Mac runner.
+
+Installs a published release (as verify_installed_release.py does), opens it the
+way a person does, and then starts this repository's plugin launcher
+(plugins/supra-cad/server/launch.sh or launch.cmd) and speaks MCP to it over
+stdio, as Claude Code, Claude Desktop or Codex would. Through it:
+
+  - the four product tools are listed, and a call made before the app is open
+    says to open Supra (no crash, no tool missing);
+  - a two-part stand is planned into work packages, both parts are built at
+    once, checked with their joint (verdict pass), and released;
+  - the check's 3D view reads back as a page and as a PNG;
+  - a single spacer is built with no plan;
+  - a part that asks for far more memory than a part may use is stopped and
+    the answer says memory: the sandbox's limit holds on this operating system.
+
+No model is called and no key is set: the parts' code is fixed below
+(agent_plugin_scenario.json), as a host model would send it. What it does not
+check: the AI apps themselves (Claude, Codex), how they show the view, or the
+"Add to ChatGPT and Codex" button.
+
+No em-dashes in this file (house rule).
+"""
+import base64
+import json
+import os
+from pathlib import Path
+import platform
+import queue
+import subprocess
+import tempfile
+import threading
+import time
+
+import verify_installed_release as installed
+
+HERE = Path(__file__).resolve().parent
+PLUGIN = HERE.parent / "plugins" / "supra-cad"
+SCENARIO = HERE / "agent_plugin_scenario.json"
+PRODUCT_TOOLS = ("supra.plan_product", "supra.build_product_part", "supra.check_assembly",
+                 "supra.release_product")
+PNG = b"\x89PNG\r\n\x1a\n"
+
+
+class Mcp:
+    """A minimal MCP client over stdio: one JSON message per line."""
+
+    def __init__(self, command, env, log):
+        options = ({"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt"
+                   else {"start_new_session": True})
+        self.log = open(log, "w", encoding="utf-8")
+        self.process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                        stderr=self.log, env=env, **options)
+        self.answers = {}
+        self.arrived = threading.Condition()
+        self.next_id = 0
+        self.lock = threading.Lock()
+        threading.Thread(target=self._read, daemon=True).start()
+
+    def _read(self):
+        for line in self.process.stdout:
+            try:
+                message = json.loads(line)
+            except ValueError:
+                continue
+            if "id" in message and ("result" in message or "error" in message):
+                with self.arrived:
+                    self.answers[message["id"]] = message
+                    self.arrived.notify_all()
+
+    def send(self, message):
+        with self.lock:
+            self.process.stdin.write((json.dumps(message) + "\n").encode("utf-8"))
+            self.process.stdin.flush()
+
+    def request(self, method, params=None, timeout=300):
+        with self.lock:
+            self.next_id += 1
+            ident = self.next_id
+        self.send({"jsonrpc": "2.0", "id": ident, "method": method, "params": params or {}})
+        deadline = time.monotonic() + timeout
+        with self.arrived:
+            while ident not in self.answers:
+                left = deadline - time.monotonic()
+                if left <= 0 or self.process.poll() is not None:
+                    raise RuntimeError(f"{method}: no answer from the plugin's server in {timeout} s "
+                                       f"(exit code {self.process.poll()}); see its log")
+                self.arrived.wait(min(left, 5))
+            answer = self.answers.pop(ident)
+        if "error" in answer:
+            raise RuntimeError(f"{method}: {answer['error']}")
+        return answer["result"]
+
+    def call(self, name, arguments, timeout=600):
+        result = self.request("tools/call", {"name": name, "arguments": arguments}, timeout)
+        payload = result.get("structuredContent")
+        if payload is None:
+            payload = json.loads(result["content"][0]["text"])
+        # A long call answers with a job id; follow it with supra.job_status,
+        # as the server's instructions tell an agent to.
+        deadline = time.monotonic() + timeout
+        while payload.get("job_id") and payload.get("status") in ("queued", "running"):
+            if time.monotonic() > deadline:
+                raise RuntimeError(f"{name}: job {payload['job_id']} still {payload['status']} after {timeout} s")
+            time.sleep(3)
+            payload = self.call("supra.job_status", {"job_id": payload["job_id"]}, 120)
+            if payload.get("status") == "completed":
+                return payload["result"]
+        return payload
+
+    def start(self):
+        self.request("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
+                                    "clientInfo": {"name": "supra-plugin-smoke", "version": "1"}}, 120)
+        self.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+
+    def close(self):
+        try:
+            self.process.stdin.close()
+            self.process.wait(timeout=30)
+        except (OSError, subprocess.TimeoutExpired):
+            installed.stop_tree(self.process)
+        self.log.close()
+
+
+def ok(payload, what):
+    if not payload.get("ok"):
+        raise RuntimeError(f"{what} was refused: {payload.get('error') or payload}")
+    return payload.get("result", payload)
+
+
+def launcher():
+    if os.name == "nt":
+        return ["cmd.exe", "/d", "/c", str(PLUGIN / "server" / "launch.cmd")]
+    return ["/bin/sh", str(PLUGIN / "server" / "launch.sh")]
+
+
+def agent_env():
+    env = dict(os.environ)
+    for key in list(env):
+        if key.endswith("API_KEY") or key in ("GH_TOKEN", "GITHUB_TOKEN", "ELECTRON_RUN_AS_NODE"):
+            env.pop(key)
+    return env
+
+
+def not_open_is_said(env, evidence, report):
+    """Before the app is open the tools are listed and a call says to open Supra."""
+    client = Mcp(launcher(), env, evidence / "plugin-before-open.log")
+    try:
+        client.start()
+        names = {tool["name"] for tool in client.request("tools/list", timeout=180)["tools"]}
+        missing = [name for name in PRODUCT_TOOLS if name not in names]
+        if missing:
+            raise RuntimeError(f"before Supra is open the plugin does not list {missing}")
+        answer = client.call("supra.plan_product", {"brief": {"request": "a spacer"}}, timeout=120)
+        if answer.get("ok") or "open" not in str(answer.get("error", "")).lower():
+            raise RuntimeError(f"a call before Supra is open did not say to open it: {answer}")
+    finally:
+        client.close()
+    report["checks"].append("plugin-lists-tools-and-says-open-supra-before-the-app-is-open")
+
+
+def packages_by_part(plan):
+    return {part: package["package_id"] for package in plan["work_packages"]
+            if package["kind"] != "integration" for part in package["parts"]}
+
+
+def drive(env, evidence, report, scenario=None):
+    """The product through the plugin, with the app open."""
+    scenario = scenario or json.loads(SCENARIO.read_text(encoding="utf-8"))
+    client = Mcp(launcher(), env, evidence / "plugin.log")
+    try:
+        client.start()
+        names = {tool["name"] for tool in client.request("tools/list", timeout=180)["tools"]}
+        missing = [name for name in PRODUCT_TOOLS if name not in names]
+        if missing:
+            raise RuntimeError(f"the plugin does not list {missing}")
+        report["checks"].append("plugin-lists-the-four-product-tools")
+
+        brief = scenario["brief"]
+        plan = ok(client.call("supra.plan_product", {"brief": brief, "product_plan": scenario["product_plan"]}),
+                  "plan_product")
+        package_of = packages_by_part(plan)
+        if len(set(package_of.values())) < 2:
+            raise RuntimeError(f"the stand was not split into a package per part: {package_of}")
+        report["checks"].append("plan-split-into-work-packages")
+
+        built, errors = {}, queue.Queue()
+
+        def build(name):
+            try:
+                part = scenario["parts"][name]
+                built[name] = ok(client.call("supra.build_product_part", {
+                    "name": name, "source": part["source"], "material": "PETG",
+                    "parameters": part["parameters"], "plan_hash": plan["plan_hash"],
+                    "package_id": package_of[name]}), f"build_product_part {name}")
+            except Exception as error:  # noqa: BLE001 - reported below
+                errors.put(error)
+
+        threads = [threading.Thread(target=build, args=(name,)) for name in ("base", "block")]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(900)
+        if not errors.empty():
+            raise errors.get()
+        report["checks"].append("two-parts-built-at-once-in-their-packages")
+
+        check = ok(client.call("supra.check_assembly", {
+            "brief": brief, "plan_hash": plan["plan_hash"], "joints": scenario["joints"],
+            "parts": [{"part_id": built["base"]["part_id"], "role": "base", "material": "PETG"},
+                      {"part_id": built["block"]["part_id"], "role": "block", "material": "PETG"}]}),
+            "check_assembly")
+        (evidence / "check.json").write_text(json.dumps(check, indent=1)[:200000], encoding="utf-8")
+        if check.get("verdict") != "pass":
+            raise RuntimeError(f"the stand's check did not pass: {check.get('hard_failures')}")
+        report["checks"].append("assembly-check-passes-with-its-joint")
+
+        failures = []
+
+        def view():
+            uri = check["viewer"]["resource_uri"]
+            page = client.request("resources/read", {"uri": uri}, 300)["contents"][0]
+            if "<canvas" not in page.get("text", ""):
+                raise RuntimeError(f"the check's view {uri} is not a page")
+            picture = client.request("resources/read", {"uri": uri + "?image=png"}, 300)["contents"][0]
+            if not base64.b64decode(picture.get("blob", "")).startswith(PNG):
+                raise RuntimeError(f"the check's still picture {uri}?image=png is not a PNG")
+            return "check-view-reads-as-page-and-png"
+
+        def release():
+            released = ok(client.call("supra.release_product", {"check_id": check["check_id"]}), "release_product")
+            (evidence / "release.json").write_text(json.dumps(released, indent=1)[:200000], encoding="utf-8")
+            return "product-released"
+
+        def spacer():
+            built_spacer = ok(client.call("supra.build_product_part", {
+                "name": "spacer", "source": scenario["spacer"]["source"], "material": "PETG",
+                "parameters": scenario["spacer"]["parameters"]}), "build_product_part spacer")
+            height = built_spacer["measured"]["bbox_mm"][2]
+            if abs(height - 12.0) > 0.01:
+                raise RuntimeError(f"the spacer measured {height} mm tall, not 12")
+            return "spacer-built-with-no-plan"
+
+        def memory():
+            started = time.monotonic()
+            greedy = client.call("supra.build_product_part", {
+                "name": "greedy", "source": scenario["greedy"]["source"],
+                "parameters": scenario["greedy"]["parameters"]}, timeout=900)
+            took = round(time.monotonic() - started, 1)
+            (evidence / "greedy.json").write_text(json.dumps(greedy, indent=1), encoding="utf-8")
+            if greedy.get("ok") or "memory" not in str(greedy.get("error", "")).lower():
+                raise RuntimeError(f"a part asking for far too much memory was not stopped for memory "
+                                   f"on {platform.system()} (took {took} s): {str(greedy)[:2000]}")
+            return f"memory-limit-stops-a-greedy-part ({took} s)"
+
+        # Each of these stands on its own, so one failing does not hide the rest.
+        for step in (view, release, spacer, memory):
+            try:
+                report["checks"].append(step())
+            except Exception as error:  # noqa: BLE001 - every failure is reported below
+                failures.append(f"{step.__name__}: {error}")
+        if failures:
+            report["failed_checks"] = failures
+            raise RuntimeError("; ".join(failures))
+    finally:
+        client.close()
+
+
+def open_app(executable, user_data, home, wait=300):
+    """Start the installed app the way a person does and wait until it has
+    written ~/.supra/connect.json (its engine is up) and runtime.json."""
+    installed.accept_terms(user_data)
+    connect, runtime = home / ".supra" / "connect.json", home / ".supra" / "runtime.json"
+    options = ({"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt"
+               else {"start_new_session": True})
+    process = subprocess.Popen([str(executable)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                               env=agent_env(), **options)
+    deadline = time.monotonic() + wait
+    while time.monotonic() < deadline:
+        if connect.is_file() and runtime.is_file():
+            return process
+        if process.poll() is not None:
+            raise RuntimeError(f"Supra exited ({process.returncode}) before it was ready for agents")
+        time.sleep(3)
+    installed.stop_tree(process)
+    raise RuntimeError(f"Supra did not write {connect.name} and {runtime.name} within {wait} s")
+
+
+def main():
+    installed.require_hosted_runner(os.environ)
+    tag = os.environ["RELEASE_TAG"]
+    installed.version(tag)
+    evidence = Path("plugin-evidence")
+    evidence.mkdir(exist_ok=True)
+    report = {"release": tag, "platform": platform.platform(), "status": "failed", "checks": [],
+              "artifacts": [],
+              "limitations": ["No AI app (Claude, Codex) in the loop: a scripted MCP client",
+                              "No model call; the parts' code is fixed",
+                              "How an AI app shows the 3D view is not checked"]}
+    app = None
+    try:
+        root = Path(tempfile.mkdtemp(prefix="supra-plugin-", dir=os.environ["RUNNER_TEMP"]))
+        install = installed.install_windows if os.name == "nt" else installed.install_mac
+        executable, output = install(tag, root, evidence, report,
+                                     prerelease_ok=os.environ.get("PRERELEASE_OK") == "true")
+        data = installed.reported_data_dir(output, installed.user_data_root())
+        env = agent_env()
+        home = Path.home()
+        runtime = home / ".supra" / "runtime.json"
+        if not runtime.is_file():
+            # The app writes runtime.json on a normal launch; the launcher then
+            # finds its Python. Before that, point it at the installed Python
+            # the way a developer would, to show the not-open answer.
+            python = (executable.parent / "resources" / "runtime" / "python" / "python.exe" if os.name == "nt"
+                      else executable.parents[1] / "Resources" / "runtime" / "python" / "bin" / "python3")
+            if python.is_file():
+                not_open_is_said({**env, "SUPRA_PYTHON": str(python)}, evidence, report)
+            else:
+                report["warnings"] = [f"no bundled Python at {python}; the not-open check was skipped"]
+        app = open_app(executable, data.parent, home)
+        report["checks"].append("app-open-writes-connect-and-runtime-files")
+        drive(env, evidence, report)
+        report["status"] = "passed"
+    except Exception as error:
+        report["error"] = str(error)
+        raise
+    finally:
+        if app is not None:
+            installed.stop_tree(app)
+        rendered = json.dumps(report, indent=2)
+        (evidence / "plugin-smoke.json").write_text(rendered + "\n", encoding="utf-8")
+        print(rendered, flush=True)
+        if os.environ.get("GITHUB_STEP_SUMMARY"):
+            with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+                summary.write("### Supra plugin through MCP\n\n```json\n" + rendered + "\n```\n")
+
+
+if __name__ == "__main__":
+    main()

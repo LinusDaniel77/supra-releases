@@ -1,0 +1,67 @@
+name: Supra plugin through MCP (Windows, Mac)
+# The plugin an AI app installs (plugins/supra-cad), driven over MCP on clean
+# GitHub-hosted machines against a published release: tools listed, a call
+# before Supra is open says to open it, a two-part product planned, built in
+# parallel, checked, viewed and released, a spacer built, and a part that asks
+# for far too much memory stopped. scripts/smoke_agent_plugin.py says what it
+# does not cover. No model call and no key.
+run-name: Supra plugin on ${{ inputs.release_tag || 'v0.90.0' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release to install, e.g. v0.90.0'
+        required: true
+        type: string
+      prerelease_ok:
+        description: 'Allow a pre-release (before promotion)'
+        type: boolean
+        default: false
+  push:
+    branches: [claude/project-thread-q3n29a]
+    paths:
+      - scripts/smoke_agent_plugin.py
+      - scripts/agent_plugin_scenario.json
+      - .github/workflows/smoke-agent-plugin.yml
+
+permissions:
+  contents: read
+
+jobs:
+  plugin:
+    name: ${{ matrix.name }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows
+            runner: windows-latest
+          - name: mac-arm64
+            runner: macos-15
+          - name: mac-x64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.13'
+      - name: Install the release, open it, and drive the plugin over MCP
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag || 'v0.90.0' }}
+          PRERELEASE_OK: ${{ inputs.prerelease_ok && 'true' || 'false' }}
+        working-directory: scripts
+        run: python smoke_agent_plugin.py
+      - name: Keep the evidence (logs and answers, not installers)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plugin-${{ matrix.name }}
+          path: scripts/plugin-evidence/
+          if-no-files-found: warn
+          retention-days: 14
