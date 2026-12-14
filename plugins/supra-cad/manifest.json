@@ -1,0 +1,53 @@
+{
+  "manifest_version": "0.3",
+  "name": "supra",
+  "display_name": "Supra",
+  "version": "0.14.0",
+  "description": "Design physical products with your own AI plan: your model writes the parts, Supra builds, measures, checks and releases them on your computer.",
+  "long_description": "Supra is the engineering layer for physical products. With this extension, Claude plans a product and writes each part; Supra (the free desktop app, which must be installed and open) builds every part in its sandbox, measures it, checks the parts against each other with the same checks a Supra build runs, and saves and releases the product only when every hard check passes. Supra calls no AI model of its own on this path, so it costs nothing beyond your Claude plan. It can also check STEP files made in Fusion, Onshape, SOLIDWORKS or FreeCAD.",
+  "author": {
+    "name": "Silvia",
+    "url": "https://github.com/LinusDaniel77/supra-releases"
+  },
+  "homepage": "https://github.com/LinusDaniel77/supra-releases",
+  "support": "https://github.com/LinusDaniel77/supra-releases/issues",
+  "icon": "icon.png",
+  "server": {
+    "type": "binary",
+    "entry_point": "server/launch.sh",
+    "mcp_config": {
+      "command": "/bin/sh",
+      "args": ["${__dirname}/server/launch.sh"],
+      "env": {
+        "SUPRA_MCP_PROFILE": "${user_config.profile}"
+      },
+      "platform_overrides": {
+        "win32": {
+          "command": "cmd.exe",
+          "args": ["/d", "/c", "${__dirname}\\server\\launch.cmd"]
+        }
+      }
+    }
+  },
+  "tools": [
+    {"name": "supra.plan_product", "description": "Read a product brief the way a Supra build reads it and pin it with a plan hash."},
+    {"name": "supra.build_product_part", "description": "Build one part from CadQuery in Supra's sandbox and measure it."},
+    {"name": "supra.check_assembly", "description": "Check the parts together: fit, interference, seating, fasteners, mass."},
+    {"name": "supra.release_product", "description": "Save a checked product in the Supra app and write its release package."}
+  ],
+  "tools_generated": true,
+  "keywords": ["cad", "engineering", "3d", "step", "cadquery", "product design", "assembly"],
+  "license": "Proprietary",
+  "user_config": {
+    "profile": {
+      "type": "string",
+      "title": "Supra tools",
+      "description": "Which Supra tools Claude gets. product,core is the default: your model designs and Supra checks. Add construction, assemblies, analysis or manufacturing for more.",
+      "default": "product,core",
+      "required": false
+    }
+  },
+  "compatibility": {
+    "platforms": ["darwin", "win32"]
+  }
+}

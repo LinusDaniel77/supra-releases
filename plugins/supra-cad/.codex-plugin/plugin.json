@@ -1,0 +1,29 @@
+{
+  "name": "supra-cad",
+  "version": "0.14.0",
+  "description": "Design physical products with your own ChatGPT or Codex plan: the model writes the parts, the Supra app builds, measures, checks and releases them on your computer, with no Supra model call.",
+  "author": {
+    "name": "Silvia",
+    "url": "https://github.com/LinusDaniel77/supra-releases"
+  },
+  "homepage": "https://github.com/LinusDaniel77/supra-releases",
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Supra",
+    "shortDescription": "Design and check physical products",
+    "longDescription": "Your model plans a product and writes each part; the free Supra desktop app (installed and open) builds every part in its sandbox, measures it, checks the parts against each other and releases the product only when every hard check passes. Supra calls no model of its own, so it costs nothing beyond your plan. It also checks STEP files from Fusion, Onshape, SOLIDWORKS or FreeCAD.",
+    "developerName": "Silvia",
+    "category": "Productivity",
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
+    "websiteURL": "https://github.com/LinusDaniel77/supra-releases",
+    "defaultPrompt": [
+      "Design a two-part box with a snap lid and check it.",
+      "Check these STEP parts fit together.",
+      "Plan and build a phone stand for my phone."
+    ]
+  },
+  "mcpServers": "./codex-mcp.json"
+}
