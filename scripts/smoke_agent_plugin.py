@@ -22,6 +22,7 @@ check: the AI apps themselves (Claude, Codex), how they show the view, or the
 No em-dashes in this file (house rule).
 """
 import base64
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -346,6 +347,28 @@ def found_token(connect):
         return None
 
 
+def use_unpublished(directory, report):
+    """Install the installer an unpublished build left (INSTALLER_DIR) in
+    place of a release asset, checked against its own .sha256 file, so a fix
+    is tried on these machines before anything is published."""
+    directory = Path(directory)
+
+    def download(tag, name, root, report_, prerelease_ok=False):
+        path = next(directory.rglob(name), None)
+        if path is None:
+            raise RuntimeError(f"the unpublished build left no {name} in {directory}")
+        sha = hashlib.sha256(path.read_bytes()).hexdigest()
+        sidecar = path.with_name(name + ".sha256")
+        if sidecar.is_file() and sha not in sidecar.read_text(encoding="utf-8"):
+            raise RuntimeError(f"{name} does not match its .sha256 file")
+        report_["artifacts"].append({"tag": tag, "name": name, "sha256": sha, "bytes": path.stat().st_size,
+                                     "unpublished_build": True})
+        return path
+
+    installed.download = download
+    report["limitations"].append("Installed from an unpublished build, not a release asset")
+
+
 def main():
     installed.require_hosted_runner(os.environ)
     tag = os.environ["RELEASE_TAG"]
@@ -359,6 +382,8 @@ def main():
                               "How an AI app shows the 3D view is not checked"]}
     app = data = None
     try:
+        if os.environ.get("INSTALLER_DIR"):
+            use_unpublished(os.environ["INSTALLER_DIR"], report)
         root = Path(tempfile.mkdtemp(prefix="supra-plugin-", dir=os.environ["RUNNER_TEMP"]))
         install = installed.install_windows if os.name == "nt" else installed.install_mac
         executable, output = install(tag, root, evidence, report,
