@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "supra",
   "display_name": "Supra",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "description": "Design physical products with your own AI plan: your model writes the parts, Supra builds, measures, checks and releases them on your computer.",
   "long_description": "Supra is the engineering layer for physical products. With this extension, Claude plans a product and writes each part; Supra (the free desktop app, which must be installed and open) builds every part in its sandbox, measures it, checks the parts against each other with the same checks a Supra build runs, and saves and releases the product only when every hard check passes. Supra calls no AI model of its own on this path, so it costs nothing beyond your Claude plan. It can also check STEP files made in Fusion, Onshape, SOLIDWORKS or FreeCAD.",
   "author": {

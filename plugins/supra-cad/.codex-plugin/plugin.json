@@ -1,6 +1,6 @@
 {
   "name": "supra-cad",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "description": "Design physical products with your own ChatGPT or Codex plan: the model writes the parts, the Supra app builds, measures, checks and releases them on your computer, with no Supra model call.",
   "author": {
     "name": "Silvia",
