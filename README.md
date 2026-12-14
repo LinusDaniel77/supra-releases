@@ -81,12 +81,12 @@ What pushes the cost up, all on by default: up to 8 billed web searches to resea
 
 ## Use your own Claude, ChatGPT or Codex plan
 
-You can also design with the AI plan you already pay for, with no API key in Supra. Your AI writes the parts; the Supra app, open on the same computer, builds them, measures them, runs its checks and saves the result as a project. Supra makes no model call of its own on this path, so it costs you nothing beyond your plan. This needs a Supra release newer than 0.80.0.
+You can also design with the AI plan you already pay for, with no API key in Supra. Your AI writes the parts; the Supra app, open on the same computer, builds them, measures them, runs its checks and saves the result as a project. Supra makes no model call of its own on this path, so it costs you nothing beyond your plan. This needs Supra 0.82.0 or later.
 
 - **Claude Desktop:** download [supra.mcpb](https://github.com/LinusDaniel77/supra-releases/raw/main/plugins/supra-cad/supra.mcpb) and open it; Claude Desktop asks you to install it.
 - **Claude Code:** run `/plugin marketplace add LinusDaniel77/supra-releases`, then `/plugin install supra-cad@supra`.
 - **Codex CLI:** run `codex plugin marketplace add LinusDaniel77/supra-releases`, then `codex plugin add supra-cad@supra`.
-- **ChatGPT desktop app and Codex:** or, in Supra, open **Settings**, then **AI agents**, and click **Add to ChatGPT and Codex**.
+- **ChatGPT desktop app and Codex:** or, in Supra, open **Settings**, then **Extensions**, and under **Claude and other AI agents** click **Add to ChatGPT and Codex**.
 
 Keep Supra open while your AI works. If it is closed, the tools say so and how to open it. ChatGPT in a web browser cannot connect yet: it needs a hosted server, which Supra does not offer.
 
