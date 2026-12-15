@@ -365,7 +365,11 @@ def diagnose(app, evidence, data):
         for name in ("backend.log", "backend.log.1"):
             found = Path(data).parent / "logs" / name
             if found.is_file():
-                out[f"engine_{name}_tail"] = tail(found, 120)
+                out[f"engine_{name}_tail"] = [line for line in tail(found, 400)
+                                              if "/api/mcp/activity" not in line and "/api/health" not in line][-120:]
+                out[f"engine_{name}_warnings"] = [
+                    line for line in tail(found, 20000)
+                    if any(word in line for word in ("WARNING", "ERROR", "Traceback", "limited", "stall"))][-150:]
     secret = token if isinstance(token := (found_token(connect)), str) and len(token) > 8 else None
     return json.loads(json.dumps(out).replace(secret, "***")) if secret else out
 
