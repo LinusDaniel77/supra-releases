@@ -62,6 +62,25 @@ def main():
         say(f"child importing cadquery, job={job}", t, **result)
 
     real_job = limits._windows_job
+
+    # Two builds at once, as two agents' packages run (the smoke test's case).
+    import threading
+
+    results = {}
+
+    def build(name):
+        results[name] = limits.LimitedSandboxRunner().run(BOX, {}, str(work / f"pair-{name}"))
+
+    t = time.monotonic()
+    threads = [threading.Thread(target=build, args=(n,)) for n in ("a", "b")]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(400)
+    say("two LimitedSandboxRunner builds at once", t,
+        results={k: {"ok": v.ok, "error": v.error, "stderr": (v.stderr or "")[-600:]} for k, v in results.items()},
+        unfinished=[n for n, th in zip("ab", threads) if th.is_alive()])
+
     for job in (False, True):
         limits._windows_job = real_job if job else (lambda proc, lim: None)
         t = time.monotonic()

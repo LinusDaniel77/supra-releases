@@ -298,8 +298,16 @@ def sandbox_probe(executable, evidence, report):
     python = executable.parent / "resources" / "runtime" / "python" / "python.exe"
     log = evidence / "sandbox-probe.log"
     try:
-        done = subprocess.run([str(python), "-I", "-B", str(Path(__file__).with_name("sandbox_probe.py"))],
-                              capture_output=True, text=True, timeout=1200, env=agent_env())
+        # stdin is a pipe that stays open and is never written to, as the app
+        # gives its engine.
+        held_read, held_write = os.pipe()
+        try:
+            done = subprocess.run([str(python), "-I", "-B", str(Path(__file__).with_name("sandbox_probe.py"))],
+                                  stdin=held_read, capture_output=True, text=True, timeout=1200,
+                                  env=agent_env())
+        finally:
+            os.close(held_read)
+            os.close(held_write)
         lines, err = done.stdout.splitlines(), done.stderr
     except subprocess.TimeoutExpired as stopped:
         lines = (stopped.stdout or b"").decode("utf-8", "replace").splitlines() if isinstance(
