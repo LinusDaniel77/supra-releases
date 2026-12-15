@@ -304,7 +304,9 @@ def sandbox_probe(executable, evidence, report):
         try:
             done = subprocess.run([str(python), "-I", "-B", str(Path(__file__).with_name("sandbox_probe.py"))],
                                   stdin=held_read, capture_output=True, text=True, timeout=1200,
-                                  env=agent_env())
+                                  env=agent_env(),
+                                  # No console, as the app starts its engine (windowsHide).
+                                  creationflags=subprocess.CREATE_NO_WINDOW)
         finally:
             os.close(held_read)
             os.close(held_write)

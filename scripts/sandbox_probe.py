@@ -22,11 +22,13 @@ def say(step, started, **more):
     print(json.dumps({"step": step, "seconds": round(time.monotonic() - started, 2), **more}), flush=True)
 
 
-def child(cmd, job, env, cwd):
+def child(cmd, job, env, cwd, no_window=False):
     from silvia.sandbox import limits
 
     started = time.monotonic()
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env, cwd=cwd)
+    flags = {"creationflags": subprocess.CREATE_NO_WINDOW} if no_window else {}
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env, cwd=cwd,
+                            **flags)
     handle = limits._windows_job(proc, limits.JobLimits()) if job else None
     try:
         out, err = proc.communicate(timeout=150)
@@ -50,10 +52,14 @@ def main():
     work = settings.sandbox_workdir / "probe"
     work.mkdir(parents=True, exist_ok=True)
     env = _subprocess_env(work)
-    for job in (False, True):
+    import ctypes
+
+    say("this probe has a console", time.monotonic(), console=bool(ctypes.windll.kernel32.GetConsoleWindow()))
+    for job, no_window in ((False, False), (True, False), (True, True)):
         t = time.monotonic()
-        result = child([sys.executable, "-c", "print('child up')"], job, env, str(work))
-        say(f"bare child, job={job}", t, **result)
+        result = child([sys.executable, "-c", "print('child up')"], job, env, str(work), no_window)
+        say(f"bare child, job={job}, no_window={no_window}", t, **result)
+    for job in (False, True):
         t = time.monotonic()
         result = child([sys.executable, "-c", "import silvia.sandbox; print('silvia up')"], job, env, str(work))
         say(f"child importing silvia, job={job}", t, **result)
