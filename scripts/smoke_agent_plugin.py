@@ -290,6 +290,26 @@ def drive(env, evidence, report, scenario=None):
         client.close()
 
 
+def sandbox_probe(executable, evidence, report):
+    """Time a limited build's steps with the installed Python (sandbox_probe.py).
+    Every limited build on Windows ran its whole 180 s with no output, so this
+    says which step stalls: the interpreter, Supra's imports, the job object,
+    or the build. Its findings are reported, never a failure on their own."""
+    python = executable.parent / "resources" / "runtime" / "python" / "python.exe"
+    log = evidence / "sandbox-probe.log"
+    try:
+        done = subprocess.run([str(python), "-I", "-B", str(Path(__file__).with_name("sandbox_probe.py"))],
+                              capture_output=True, text=True, timeout=1200, env=agent_env())
+        lines, err = done.stdout.splitlines(), done.stderr
+    except subprocess.TimeoutExpired as stopped:
+        lines = (stopped.stdout or b"").decode("utf-8", "replace").splitlines() if isinstance(
+            stopped.stdout, bytes) else (stopped.stdout or "").splitlines()
+        err = "probe timed out after 1200 s"
+    log.write_text("\n".join(lines) + "\n--- stderr\n" + (err or ""), encoding="utf-8")
+    report["sandbox_probe"] = [json.loads(line) if line.startswith("{") else line for line in lines]
+    report["sandbox_probe_stderr"] = (err or "")[-3000:]
+
+
 def open_app(executable, user_data, home, wait=300):
     """Start the installed app the way a person does and wait until it has
     written ~/.supra/connect.json (its engine is up) and runtime.json."""
@@ -402,6 +422,8 @@ def main():
                 not_open_is_said({**env, "SUPRA_PYTHON": str(python)}, evidence, report)
             else:
                 report["warnings"] = [f"no bundled Python at {python}; the not-open check was skipped"]
+        if os.name == "nt":
+            sandbox_probe(executable, evidence, report)
         app = open_app(executable, data.parent, home)
         report["checks"].append("app-open-writes-connect-and-runtime-files")
         drive(env, evidence, report)
