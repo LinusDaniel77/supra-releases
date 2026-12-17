@@ -1,7 +1,7 @@
 {
   "name": "supra-cad",
   "displayName": "Supra",
-  "version": "0.15.0",
+  "version": "0.18.0",
   "description": "Design physical products with your own Claude plan: Claude writes the parts, the Supra app builds, measures, checks and releases them on your computer, with no Supra model call.",
   "author": {
     "name": "Silvia",

@@ -5,7 +5,7 @@
       "args": [],
       "cwd": "./",
       "env": {
-        "SUPRA_MCP_PROFILE": "product,core"
+        "SUPRA_MCP_PROFILE": "all"
       }
     }
   }

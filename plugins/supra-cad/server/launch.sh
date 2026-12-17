@@ -10,7 +10,7 @@
 # What is said on failure goes to stderr, which the agent app shows in its
 # MCP log; stdout stays free for the protocol. No em-dashes (house rule).
 
-profile="${SUPRA_MCP_PROFILE:-product,core}"
+profile="${SUPRA_MCP_PROFILE:-all}"
 python="${SUPRA_PYTHON:-}"
 runtime="${HOME}/.supra/runtime.json"
 
