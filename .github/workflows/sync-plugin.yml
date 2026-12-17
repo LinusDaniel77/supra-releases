@@ -1,0 +1,149 @@
+name: Sync plugin
+
+# Refreshes the public Supra plugin (plugins/supra-cad and the two "supra"
+# marketplaces) from the release's source, so the plugin people install always
+# matches the app they download.
+#
+# Until December 2026 this copy was made by hand, and nothing in the release
+# steps reminded anyone: it stayed at plugin 0.15.0 while 0.91.0, 0.100.0 and
+# 0.101.0 shipped 0.16.0, 0.17.0 and 0.18.0. sync-release-notes runs this after
+# it puts the notes on a release, so a promoted release refreshes the plugin
+# with no extra step. It can also be started by hand with the same inputs.
+#
+# Only the public latest release may change the plugin: a pre-release's plugin
+# may need an app nobody can download yet, and re-syncing an older release's
+# notes must not move the plugin back. scripts/sync_plugin.py also refuses to
+# replace a plugin with an older one.
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+      source_ref:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag the plugin ships with; must be the public latest, e.g. v0.101.0
+        required: true
+        type: string
+      source_ref:
+        description: Commit, tag, or branch of the private source repository that release was built from
+        required: true
+        default: main
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    name: Sync plugin from ${{ inputs.tag }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: sync-plugin
+      cancel-in-progress: false
+
+    # Inputs reach run: scripts only through these variables. An expression
+    # spliced into a script is substituted before the shell parses it, so a
+    # value with a quote or $(...) in it would run as code.
+    env:
+      TAG: ${{ inputs.tag }}
+      SOURCE_REF: ${{ inputs.source_ref }}
+    steps:
+      - name: Require the public latest release
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null \
+            || { echo "::error::$TAG does not exist. Create it first."; exit 1; }
+          latest="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          if [ "$latest" != "$TAG" ]; then
+            echo "::notice::$TAG is not the public latest release ($latest is), so the plugin was left as it is. Promote $TAG first, or sync from $latest."
+            {
+              echo "### Plugin left as it is"
+              echo
+              echo "\`$TAG\` is not the public latest release (\`$latest\` is)."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out this repository's main branch
+        if: steps.gate.outputs.go == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          path: releases
+
+      # Only the plugin is needed, and the source is private: take the least of it.
+      - name: Check out the source repository's plugin
+        if: steps.gate.outputs.go == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: LinusDaniel77/Silvia-Supra
+          ref: ${{ inputs.source_ref }}
+          ssh-key: ${{ secrets.SUPRA_SOURCE_DEPLOY_KEY }}
+          persist-credentials: false
+          path: source
+          sparse-checkout: plugins/supra-cad
+          sparse-checkout-cone-mode: false
+
+      - name: Copy the plugin and check the copy
+        if: steps.gate.outputs.go == 'true'
+        id: copy
+        working-directory: releases
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/sync_plugin.py --source ../source --tag "$TAG"
+          (cd scripts && python3 -m unittest test_sync_plugin)
+
+      - name: Commit it to main
+        if: steps.gate.outputs.go == 'true'
+        working-directory: releases
+        env:
+          OLD: ${{ steps.copy.outputs.old }}
+          NEW: ${{ steps.copy.outputs.new }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git add -A plugins/supra-cad .claude-plugin .agents README.md
+          if git diff --cached --quiet; then
+            echo "The published plugin already matches $TAG's source."
+            {
+              echo "### Plugin already current"
+              echo
+              echo "Plugin $NEW in \`$TAG\`'s source (\`$SOURCE_REF\`) matches what is published."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+          if [ "$OLD" = "$NEW" ]; then
+            subject="Supra plugin $NEW, refreshed from $TAG"
+          else
+            subject="Supra plugin $NEW, for Supra ${TAG#v} and later"
+          fi
+          git commit -q -m "$subject" -m "Copied by the sync-plugin workflow from LinusDaniel77/Silvia-Supra at $SOURCE_REF."
+          # Another push may land between checkout and here; replay onto it.
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then break; fi
+            [ "$attempt" = 3 ] && { echo "::error::Could not push the plugin to main."; exit 1; }
+            git pull --rebase -q origin main
+          done
+          {
+            echo "### Plugin $OLD -> $NEW"
+            echo
+            echo "- Release: \`$TAG\`"
+            echo "- Source: \`$SOURCE_REF\`"
+            echo "- Commit: $(git rev-parse --short HEAD) on main"
+          } >> "$GITHUB_STEP_SUMMARY"

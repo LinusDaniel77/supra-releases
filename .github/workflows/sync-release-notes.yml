@@ -123,3 +123,15 @@ jobs:
             echo "- Notes: \`${NOTES#source/}\`"
             echo "- Verified: the published body matches the file byte for byte."
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # The plugin people install from this repository is refreshed here too, so a
+  # promoted release brings its plugin along with no separate step. It changes
+  # only when this tag is the public latest release; see sync-plugin.yml.
+  plugin:
+    name: Sync plugin from ${{ inputs.tag }}
+    needs: sync
+    uses: ./.github/workflows/sync-plugin.yml
+    with:
+      tag: ${{ inputs.tag }}
+      source_ref: ${{ inputs.source_ref }}
+    secrets: inherit

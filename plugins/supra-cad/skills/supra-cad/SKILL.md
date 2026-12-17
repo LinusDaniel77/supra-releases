@@ -31,7 +31,7 @@ person to open it (github.com/LinusDaniel77/supra-releases).
 6. **Never claim a pass Supra did not report.** Deferred, unverified,
    pending or held is not a pass; tell the person.
 7. **Release only through `supra.release_product`.** Only the person
-   accepts open questions, by name (`accept_open_questions`). Report
+   accepts open questions, in Supra's Release panel; never you. Report
    residual risk; a check is never certification.
 
 Parts from other CAD programs are checked as `step_file` (`any_source`).
@@ -73,6 +73,12 @@ limits and clearance are hard gates; a person approves release.
 - Mechatronics: link the mechanical revision, PCB, frame, mounting holes,
   connectors, keep-outs, BOM, pin map and firmware target.
 
+## After the checks
+
+<!-- detail -->
+`supra.propose_repair` finds a failed row's cause. "Unsupported" is not a
+pass; an estimate is never an order.
+
 ## Reviewer objections
 
 <!-- detail -->
@@ -91,10 +97,13 @@ Python.
 ## Profiles
 
 <!-- detail -->
-The default `product,core` profiles cover planning, building, checking and
-release. Enable `construction`, `assemblies`, `analysis`,
-`manufacturing` or `mechatronics` only when needed; there, plan with
+Every profile is served by default. `product,core` cover planning, building,
+checking and release; for `construction`, `assemblies`, `analysis`,
+`manufacturing` or `mechatronics` work, plan with
 `supra.compile_functional_graph` and `supra.compile_work_packages`, and
 build with `supra.create_design` or `supra.edit_design`. Full tool schemas and
 examples are served on request; ask for one before the first call of an
 unfamiliar tool.
+A call that needs a model returns `needs_your_model`: answer its request
+yourself with `supra.answer`; Supra calls no model of its own. Other app
+actions: `supra.app_routes`, then `supra.app_call`.

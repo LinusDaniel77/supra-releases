@@ -10,7 +10,7 @@ rem
 rem What is said on failure goes to stderr; stdout stays free for the protocol.
 setlocal EnableExtensions DisableDelayedExpansion
 set "PROFILE=%SUPRA_MCP_PROFILE%"
-if not defined PROFILE set "PROFILE=product,core"
+if not defined PROFILE set "PROFILE=all"
 set "PY=%SUPRA_PYTHON%"
 set "RUNTIME=%USERPROFILE%\.supra\runtime.json"
 if not defined PY if exist "%RUNTIME%" (
