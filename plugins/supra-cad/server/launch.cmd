@@ -13,8 +13,17 @@ set "PROFILE=%SUPRA_MCP_PROFILE%"
 if not defined PROFILE set "PROFILE=all"
 set "PY=%SUPRA_PYTHON%"
 set "RUNTIME=%USERPROFILE%\.supra\runtime.json"
+rem Supra writes the file with one key per line, so cmd reads it itself:
+rem starting PowerShell only for this made the agent wait before it saw any tool.
+rem PowerShell still reads a path cmd cannot, such as one with accented letters.
+set "FOUND="
 if not defined PY if exist "%RUNTIME%" (
-  for /f "usebackq delims=" %%P in (`powershell -NoProfile -NonInteractive -Command "try { (Get-Content -Raw -LiteralPath $env:RUNTIME | ConvertFrom-Json).python } catch { }"`) do set "PY=%%P"
+  for /f usebackq^ tokens^=2^,4^ delims^=^" %%A in ("%RUNTIME%") do if "%%A"=="python" set "FOUND=%%B"
+)
+if defined FOUND set "FOUND=%FOUND:\\=\%"
+if defined FOUND if exist "%FOUND%" set "PY=%FOUND%"
+if not defined PY if exist "%RUNTIME%" (
+  for /f "usebackq delims=" %%P in (`powershell -NoProfile -NonInteractive -Command "try { (Get-Content -Raw -Encoding UTF8 -LiteralPath $env:RUNTIME | ConvertFrom-Json).python } catch { }"`) do set "PY=%%P"
 )
 if defined PY if not exist "%PY%" set "PY="
 if not defined PY if exist "%LOCALAPPDATA%\Programs\Supra\resources\runtime\python\python.exe" set "PY=%LOCALAPPDATA%\Programs\Supra\resources\runtime\python\python.exe"
