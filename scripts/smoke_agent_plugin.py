@@ -179,8 +179,13 @@ def drive(env, evidence, report, scenario=None):
     scenario = scenario or json.loads(SCENARIO.read_text(encoding="utf-8"))
     client = Mcp(launcher(), env, evidence / "plugin.log")
     try:
+        started = time.monotonic()
         client.start()
+        answered = time.monotonic()
         names = {tool["name"] for tool in client.request("tools/list", timeout=180)["tools"]}
+        # An agent works without the tools until both have answered.
+        report["connect_seconds"] = {"initialize": round(answered - started, 2),
+                                     "tools_list": round(time.monotonic() - answered, 2)}
         missing = [name for name in PRODUCT_TOOLS if name not in names]
         if missing:
             raise RuntimeError(f"the plugin does not list {missing}")

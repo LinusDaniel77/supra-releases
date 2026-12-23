@@ -33,7 +33,7 @@ on:
         type: string
         default: ''
   push:
-    branches: [claude/project-thread-q3n29a]
+    branches: [claude/project-thread-uk99yf]
     paths:
       - scripts/smoke_agent_plugin.py
       - scripts/agent_plugin_scenario.json
