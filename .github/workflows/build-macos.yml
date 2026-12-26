@@ -197,8 +197,10 @@ jobs:
           console.log(`macOS ${macos} -> feed minimumSystemVersion ${doc.minimumSystemVersion}`);
           NODE
 
+      # Kept on an unpublished build too, for a day, so the plugin smoke test
+      # (smoke-agent-plugin.yml, build_run_*) can install code before it is
+      # released. Nothing reaches the public release unless publish is set.
       - name: Hand the verified files to the publish job
-        if: ${{ inputs.publish }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: macos-${{ inputs.architecture }}
