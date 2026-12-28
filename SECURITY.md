@@ -7,7 +7,7 @@ We would rather hear about a problem from you than from an incident.
 
 ## Reporting a vulnerability
 
-Report it privately through GitHub's [private vulnerability reporting](https://github.com/LinusDaniel77/supra-releases/security/advisories/new) on this repository, or email **hello@silvia.dev** with `SECURITY` in the subject. Please do not open a public issue.
+Report it privately through GitHub's [private vulnerability reporting](https://github.com/LinusDaniel77/supra-releases/security/advisories/new) on this repository, or email **team.silvia.dev@gmail.com** with `SECURITY` in the subject. Please do not open a public issue.
 
 Include what you need to make the issue reproducible: affected version
 (switch to Studio and read the bottom-right corner of the window, or on a Mac
