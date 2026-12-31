@@ -1,0 +1,159 @@
+{
+ "brief": {
+  "request": "A plate 80 x 60 x 5 mm with a 20 mm block standing on it, both PETG.",
+  "summary": "PETG base plate with a block on top.",
+  "family": "other",
+  "units": "mm",
+  "functional_intent": "A block held up on a plate.",
+  "coordinate_convention": {
+   "origin": "as drawn",
+   "base_plane": "XY",
+   "up_axis": "+Z"
+  },
+  "named_components": [],
+  "required_checks": [
+   "geometry.common",
+   "visual.integrity",
+   "fit.assembly_interference"
+  ],
+  "spatial_plan": null,
+  "intent_blueprint_reviewed": false,
+  "reference_images": [],
+  "goals": [],
+  "constraints": [
+   {
+    "kind": "material",
+    "param": "material",
+    "op": "==",
+    "value": "PETG",
+    "unit": null,
+    "note": "[USER_REQUIREMENT] PETG"
+   }
+  ],
+  "acceptance_criteria": [],
+  "assumptions": [
+   "Every size not stated is a design decision or an engineering rule, each named with its basis."
+  ],
+  "process": "fdm",
+  "open_questions": [],
+  "critical_unknowns": [],
+  "engineering_values": [],
+  "open_question_details": [],
+  "brief_contradictions": [],
+  "brief_unanswered": [],
+  "engineering_concept": null,
+  "is_assembly": true,
+  "part_names": [
+   "base",
+   "block"
+  ],
+  "load_cases": [],
+  "thermal_cases": [],
+  "aero_cases": [],
+  "motion": null
+ },
+ "product_plan": {
+  "architecture": {
+   "parts": [
+    {
+     "name": "base",
+     "function": "carries the block",
+     "make_or_buy": "make",
+     "material": "PETG",
+     "grounded": true
+    },
+    {
+     "name": "block",
+     "function": "stands on the base",
+     "make_or_buy": "make",
+     "material": "PETG"
+    }
+   ]
+  },
+  "part_briefs": {
+   "briefs": [
+    {
+     "part": "base",
+     "purpose": "carries the block"
+    },
+    {
+     "part": "block",
+     "purpose": "stands on the base"
+    }
+   ]
+  }
+ },
+ "joints": [
+  {
+   "name": "base-block",
+   "type": "rigid",
+   "part_a": "base",
+   "part_b": "block",
+   "frame_a": {
+    "origin": [
+     0,
+     0,
+     5
+    ],
+    "axis": [
+     0,
+     0,
+     1
+    ]
+   },
+   "frame_b": {
+    "origin": [
+     0,
+     0,
+     5
+    ],
+    "axis": [
+     0,
+     0,
+     1
+    ]
+   }
+  }
+ ],
+ "parts": {
+  "base": {
+   "source": "import cadquery as cq\n\n\ndef build(params):\n    t = float(params['base_thickness_mm'])\n    return cq.Workplane('XY').box(80, 60, t, centered=(True, True, False))\n\nDESIGN_FACTS = {'role': 'base', 'open_faces': [], 'holes': [], 'process_settings': []}\n",
+   "parameters": [
+    {
+     "name": "base_thickness_mm",
+     "value": 5.0,
+     "unit": "mm"
+    }
+   ]
+  },
+  "block": {
+   "source": "import cadquery as cq\n\n\ndef build(params):\n    z = float(params['block_z_mm'])\n    return cq.Workplane('XY').workplane(offset=z).box(20, 20, 15, centered=(True, True, False))\n\nDESIGN_FACTS = {'role': 'block', 'open_faces': [], 'holes': [], 'process_settings': []}\n",
+   "parameters": [
+    {
+     "name": "block_z_mm",
+     "value": 5.0,
+     "unit": "mm"
+    }
+   ]
+  }
+ },
+ "spacer": {
+  "source": "import cadquery as cq\n\n\ndef build(params):\n    d = float(params['outer_diameter_mm'])\n    return cq.Workplane('XY').circle(d / 2).circle(2.2).extrude(float(params['length_mm']))\n\nDESIGN_FACTS = {'role': 'spacer', 'open_faces': [], 'holes': [], 'process_settings': []}\n",
+  "parameters": [
+   {
+    "name": "outer_diameter_mm",
+    "value": 10.0
+   },
+   {
+    "name": "length_mm",
+    "value": 12.0
+   }
+  ]
+ },
+ "greedy": {
+  "source": "import cadquery as cq\n\n\ndef build(params):\n    blob = [0] * int(params['n'])\n    return cq.Workplane('XY').box(1, 1, 1 + len(blob) * 0)\n",
+  "parameters": {
+   "n": 1000000000
+  }
+ }
+}
